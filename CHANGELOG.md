@@ -1,5 +1,11 @@
 # Changelog
-## Unreleased — First Bloom G2
+## Unreleased — First Bloom G3
+- Download versioned JSON backups and preview validated imports.
+- Reject invalid files and copy conflicting identifiers with preserved ancestry.
+- Preserve existing data on failed writes, warn about newer tab changes, and offer raw recovery download.
+- Document the v1 validation contract and fictional example file.
+
+## First Bloom G2
 - Grow branches, navigate ancestry, search/filter seeds, and switch views.
 - Confirm deletion while preserving dependent seeds.
 - Plant three original fictional examples on request.
