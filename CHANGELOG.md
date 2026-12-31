@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased — Living Characters v0.2
+- Add local illustrated avatar designer with 11 appearance controls, live previews, saved thumbnails and PNG downloads.
 - Add Character Grove profile editor for existing and new character seeds.
 - Store independent connections and preserve profiles in portable backups.
 - Remap connections on import-as-copies and remove links to deleted seeds.
