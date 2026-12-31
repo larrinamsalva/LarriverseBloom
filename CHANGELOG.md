@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased — Living Characters v0.2
+- Add Story Weaver with cast selection, ordered scenes, reading preview, local save and portable backup support.
 - Add local illustrated avatar designer with 11 appearance controls, live previews, saved thumbnails and PNG downloads.
 - Add Character Grove profile editor for existing and new character seeds.
 - Store independent connections and preserve profiles in portable backups.
