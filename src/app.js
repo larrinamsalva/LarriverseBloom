@@ -5,6 +5,8 @@ import {branch, childrenOf, removeSeed, filterSeeds, lineage, addExampleGarden} 
 import {PROFILE_FIELDS,profileOf,updateCharacter} from './character-grove.js';
 import {AVATAR_OPTIONS,avatarOf,defaultAvatar,updateAvatar,randomAvatar,drawAvatar} from './avatar.js';
 let avatarId=null,avatarDraft=null,avatarDirty=false;
+import {storyOf,newStory,newScene,updateStory,moveScene,MAX_SCENES,MAX_CAST} from './story-weaver.js';
+let storyId=null,storyDraft=null,storyDirty=false,sceneIndex=0,readerIndex=0;
 const $ = id => document.getElementById(id);
 const form = $('seed-form');
 const profileForm=$('character-form');
@@ -70,6 +72,7 @@ function render() {
   }
   if(selected) showRelations(selected,false);
   renderGrove();
+  renderStories();
 }
 function open(seed=null,parent=null,preset=null){
   if(!canDiscard())return;
@@ -88,9 +91,10 @@ function deleteSeed(seed){
   const kids=childrenOf(garden,seed.id);
   if(!window.confirm('Delete "'+seed.title+'"? '+(kids.length?kids.length+' direct child seed(s) will become root seeds. Their own branches remain intact. ':'')+'This cannot be undone.'))return;
   if((editing===seed.id||parentId===seed.id)&&!canDiscard())return;
+  if(storyId===seed.id&&storyDirty&&!confirm('Discard unsaved story changes?'))return;
   if(avatarId===seed.id&&avatarDirty&&!confirm('Discard unsaved avatar changes?'))return;
   if(profileId===seed.id&&profileDirty&&!window.confirm('Discard unsaved character profile changes?'))return;
-  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved; connections to deleted seed are removed.'); if(profileId===seed.id)closeProfile(); if(avatarId===seed.id)closeAvatar(); if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
+  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved; connections to deleted seed are removed.'); if(profileId===seed.id)closeProfile(); if(avatarId===seed.id)closeAvatar(); if(storyId===seed.id)closeStory(); else if(storyDraft?.cast.includes(seed.id)){storyDraft.cast=storyDraft.cast.filter(id=>id!==seed.id);renderStoryCast();} if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
 }
 $('plant').addEventListener('click',()=>open());
 $('cancel').addEventListener('click',()=>{if(canDiscard())close();});
@@ -176,6 +180,65 @@ profileForm.addEventListener('submit',event=>{
   try{const fields=Object.fromEntries(new FormData(profileForm));save(updateCharacter(garden,profileId,fields,profileLinks),'Character profile saved in this browser.');closeProfile();}
   catch(error){$('character-error').textContent='Unable to save: '+error.message+'. Your existing garden remains unchanged.';}
 });
+const storyForm=$('story-form');
+function renderStories(){
+  const area=$('story-list');area.replaceChildren();
+  const stories=garden.seeds.filter(s=>s.type==='story');
+  if(!stories.length)area.append(node('p','Create your first story seed.','empty'));
+  for(const seed of stories){
+    const data=storyOf(seed),card=node('article',null,'seed story-card');
+    card.append(node('span','✎ Story','type'),node('h3',seed.title),node('p',seed.description||'Ready for a new adventure.'),node('small',data?data.scenes.length+' scene(s) · '+data.cast.length+' character(s)':'Not written yet'));
+    card.append(button('Write story',()=>openStory(seed.id),'secondary','Write story '+seed.title));area.append(card);
+  }
+  if(storyDraft)renderStoryCast();
+}
+function openStory(id){
+  if(storyDirty&&!confirm('Discard unsaved story changes?'))return;
+  const seed=garden.seeds.find(s=>s.id===id&&s.type==='story');if(!seed)return;
+  storyId=id;storyDraft=structuredClone(storyOf(seed)??newStory());storyDirty=false;sceneIndex=0;
+  $('story-editor').hidden=false;$('story-form').hidden=false;$('story-reader').hidden=true;
+  $('story-heading').textContent='Write '+seed.title;$('story-error').textContent='';
+  renderStoryCast();renderScene();$('story-heading').focus();
+}
+function closeStory(){storyId=null;storyDraft=null;storyDirty=false;$('story-editor').hidden=true;$('new-story').focus();}
+function renderStoryCast(){
+  const list=$('story-cast'),select=$('story-cast-choice');list.replaceChildren();select.replaceChildren();
+  for(const seed of garden.seeds.filter(s=>s.type==='character'&&!storyDraft.cast.includes(s.id))){const opt=node('option',seed.title);opt.value=seed.id;select.append(opt);}
+  select.disabled=!select.options.length;$('add-story-cast').disabled=select.disabled||storyDraft.cast.length>=MAX_CAST;
+  for(const id of storyDraft.cast){
+    const seed=garden.seeds.find(s=>s.id===id),line=node('div',null,'connected-row');line.append(node('span',seed?.title??'Missing character'),button('Remove',()=>{storyDraft.cast=storyDraft.cast.filter(cid=>cid!==id);storyDirty=true;renderStoryCast();},'secondary','Remove cast member '+(seed?.title??id)));list.append(line);
+  }
+  if(!storyDraft.cast.length)list.append(node('p','No cast members yet.'));
+}
+function renderSceneList(){
+  const list=$('story-scenes');list.replaceChildren();
+  storyDraft.scenes.forEach((s,i)=>{const b=button((i+1)+'. '+(s.title||'Untitled scene'),()=>{sceneIndex=i;renderScene();$('scene-title').focus();});if(i===sceneIndex)b.setAttribute('aria-current','true');list.append(b);});
+}
+function renderScene(){
+  const s=storyDraft.scenes[sceneIndex];$('scene-heading').textContent='Scene '+(sceneIndex+1);
+  for(const key of ['title','setting','body'])$('scene-'+key).value=s[key];
+  renderSceneList();$('add-scene').disabled=storyDraft.scenes.length>=MAX_SCENES;$('remove-scene').disabled=storyDraft.scenes.length<=1;
+  $('move-scene-up').disabled=sceneIndex===0;$('move-scene-down').disabled=sceneIndex===storyDraft.scenes.length-1;
+}
+for(const key of ['title','setting','body'])$('scene-'+key).addEventListener('input',e=>{storyDraft.scenes[sceneIndex][key]=e.target.value;storyDirty=true;if(key==='title')renderSceneList();});
+$('new-story').addEventListener('click',()=>open(null,null,'story'));
+$('add-story-cast').addEventListener('click',()=>{const id=$('story-cast-choice').value;if(id&&!storyDraft.cast.includes(id)&&storyDraft.cast.length<MAX_CAST){storyDraft.cast.push(id);storyDirty=true;renderStoryCast();}});
+$('add-scene').addEventListener('click',()=>{if(storyDraft.scenes.length>=MAX_SCENES)return;storyDraft.scenes.push(newScene());sceneIndex=storyDraft.scenes.length-1;storyDirty=true;renderScene();$('scene-title').focus();});
+$('remove-scene').addEventListener('click',()=>{if(storyDraft.scenes.length<=1||!confirm('Delete this scene from the draft?'))return;storyDraft.scenes.splice(sceneIndex,1);sceneIndex=Math.min(sceneIndex,storyDraft.scenes.length-1);storyDirty=true;renderScene();$('scene-title').focus();});
+for(const [id,direction] of [['move-scene-up',-1],['move-scene-down',1]])$(id).addEventListener('click',()=>{const result=moveScene(storyDraft.scenes,sceneIndex,direction);storyDraft.scenes=result.scenes;sceneIndex=result.index;storyDirty=true;renderScene();$('scene-title').focus();});
+function renderReader(){
+  const s=storyDraft.scenes[readerIndex];$('reader-position').textContent='Scene '+(readerIndex+1)+' of '+storyDraft.scenes.length;
+  $('reader-title').textContent=s.title||'Untitled scene';$('reader-setting').textContent=s.setting;$('reader-body').textContent=s.body||'No story text yet.';
+  const cast=storyDraft.cast.map(id=>garden.seeds.find(s=>s.id===id)?.title).filter(Boolean);
+  $('reader-cast').textContent=cast.length?'Cast: '+cast.join(', '):'';
+  $('previous-scene').disabled=readerIndex===0;$('next-scene').disabled=readerIndex===storyDraft.scenes.length-1;
+}
+$('preview-story').addEventListener('click',()=>{readerIndex=0;renderReader();storyForm.hidden=true;$('story-reader').hidden=false;$('reader-heading').focus();});
+$('previous-scene').addEventListener('click',()=>{if(readerIndex>0){readerIndex--;renderReader();$('reader-heading').focus();}});
+$('next-scene').addEventListener('click',()=>{if(readerIndex<storyDraft.scenes.length-1){readerIndex++;renderReader();$('reader-heading').focus();}});
+$('close-reader').addEventListener('click',()=>{$('story-reader').hidden=true;storyForm.hidden=false;$('preview-story').focus();});
+$('cancel-story').addEventListener('click',()=>{if(!storyDirty||confirm('Discard unsaved story changes?'))closeStory();});
+storyForm.addEventListener('submit',e=>{e.preventDefault();try{save(updateStory(garden,storyId,storyDraft),'Story saved in this browser.');closeStory();}catch(error){$('story-error').textContent='Unable to save: '+error.message+' Your saved story is unchanged.';}});
 function status(message){$('backup-status').textContent=message;}
 function download(raw,name){
   const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
@@ -218,4 +281,4 @@ $('recover-raw').addEventListener('click',()=>{
 });
 window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key===null){$('notice').textContent='Your garden may have changed in another tab. Reload before saving; copy any unsaved notes first.';clearImport();}});
 try{storage=window.localStorage;snapshot=storage.getItem(STORAGE_KEY);garden=restore(storage);render();}
-catch{$('notice').textContent='Your saved garden could not be opened. Existing browser data has not been changed. Try reopening this site in the original browser; do not clear browser data if you need recovery.';for(const id of ['plant','example','search','filter','view','export','import','new-character'])$(id).disabled=true;$('recover-raw').hidden=false;}
+catch{$('notice').textContent='Your saved garden could not be opened. Existing browser data has not been changed. Try reopening this site in the original browser; do not clear browser data if you need recovery.';for(const id of ['plant','example','search','filter','view','export','import','new-character','new-story'])$(id).disabled=true;$('recover-raw').hidden=false;}
