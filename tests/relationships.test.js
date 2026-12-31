@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGarden,plant,edit} from '../src/domain.js';
+import {branch,childrenOf,removeSeed,filterSeeds,lineage,addExampleGarden} from '../src/relationships.js';
+import {validateGarden,persist,restore} from '../src/persistence.js';
+const input={title:'Lantern',type:'idea',creator:'Fictional gardener',description:'A luminous forest',notes:'Dawn'};
+const root=()=>plant(newGarden(),input,{id:'root'});
+const child=()=>branch(root(),'root',{...input,type:'story',title:'Moth tale'},{id:'child'});
+test('branch preserves original and links child',()=>{const g=child();assert.equal(g.seeds[0].parentId,null);assert.equal(g.seeds[1].parentId,'root');assert.equal(childrenOf(g,'root')[0].id,'child');assert.deepEqual(lineage(g,'child').map(s=>s.id),['root','child']);});
+test('editing branch preserves relationship',()=>assert.equal(edit(child(),'child',{...input,title:'New'}).seeds[1].parentId,'root'));
+test('missing parent is rejected',()=>assert.throws(()=>branch(root(),'missing',input),/Parent/));
+test('dangling parents and cycles rejected',()=>{const valid=child();for(const parentId of ['child','missing']){const seeds=valid.seeds.map(s=>s.id==='root'?{...s,parentId}:s);assert.throws(()=>validateGarden({...valid,seeds}));}});
+test('deletion preserves children and their branches',()=>{const g=branch(child(),'child',input,{id:'leaf'});const next=removeSeed(g,'root');assert.equal(g.seeds.length,3);assert.equal(next.seeds[0].parentId,null);assert.equal(next.seeds[1].parentId,'child');assert.equal(validateGarden(next),next);});
+test('search is case insensitive, type filter combines',()=>{const g=child();assert.equal(filterSeeds(g,'MOTH','story').length,1);assert.equal(filterSeeds(g,'MOTH','idea').length,0);assert.equal(filterSeeds(g,'dawn').length,2);});
+test('example garden adds fictional connected seeds without overwriting',()=>{const old=root();const next=addExampleGarden(old);assert.equal(next.seeds.length,4);assert.equal(next.seeds[0],old.seeds[0]);assert.equal(childrenOf(next,next.seeds[1].id).length,2);assert.equal(validateGarden(next),next);});
+test('persistent storage restores branches and accepts G1 roots',()=>{const m=new Map();const storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};persist(storage,root());assert.equal(restore(storage).seeds[0].parentId,null);persist(storage,child());assert.equal(restore(storage).seeds[1].parentId,'root');});

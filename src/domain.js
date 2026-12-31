@@ -14,10 +14,11 @@ export function validateFields(input) {
   return {...fields, type: input.type};
 }
 export function newGarden() { return {schemaVersion: VERSION, seeds: []}; }
-export function plant(garden, input, {id = crypto.randomUUID(), now = new Date().toISOString()} = {}) {
+export function plant(garden, input, {id = crypto.randomUUID(), now = new Date().toISOString(), parentId = null} = {}) {
   const fields = validateFields(input);
+  if (parentId !== null && !garden.seeds.some(s => s.id === parentId)) throw Error('Parent seed not found.');
   if (garden.seeds.some(s => s.id === id)) throw Error('Seed identifier already exists.');
-  return {...garden, seeds: [...garden.seeds, {id, schemaVersion: VERSION, ...fields, parentId: null, tags: [], createdAt: now, updatedAt: now, rights: 'All rights retained by creator'}]};
+  return {...garden, seeds: [...garden.seeds, {id, schemaVersion: VERSION, ...fields, parentId, tags: [], createdAt: now, updatedAt: now, rights: 'All rights retained by creator'}]};
 }
 export function edit(garden, id, input, now = new Date().toISOString()) {
   const fields = validateFields(input);
