@@ -93,6 +93,24 @@ try{
   await navigate();assert.equal(await count(),2);
   await click('#example');assert.equal(await count(),5);
   await viewport(1280,900);await set('#view','branches');assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
+  await click('#new-character');
+  assert.equal(await js('document.querySelector("[name=type]").value'),'character');
+  await fill('QA character','character');assert.equal(await count(),6);
+  await click('[aria-label="Develop QA character"]');
+  await set('#character-form [name=role]','Lantern keeper');
+  await set('#character-form [name=appearance]','Blue wings');
+  await set('#character-form [name=backstory]','An original fictional moth');
+  await click('#add-character-link');
+  await click('#character-form button[type=submit]');
+  await navigate();
+  await click('[aria-label="Develop QA character"]');
+  assert.equal(await js('document.querySelector("#character-form [name=role]").value'),'Lantern keeper');
+  assert.equal(await js('document.querySelector("#character-form [name=appearance]").value'),'Blue wings');
+  assert.equal(await js('document.querySelectorAll("#character-links .connected-row").length'),1);
+  await viewport(390,844);
+  assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
+  await click('#cancel-character');
+  console.log('PASS: character creation, profile fields, independent connection, reload, mobile profile layout');
   assert.deepEqual(errors,[]);
   console.log('PASS: real download, conflicting copies, malformed rejection, deletion preserves child, restore into clean garden, reload, example garden, desktop layout, no JS exceptions');
 }finally{

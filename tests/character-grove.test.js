@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {plant,newGarden,edit} from '../src/domain.js';
+import {removeSeed} from '../src/relationships.js';
+import {profileOf,updateCharacter} from '../src/character-grove.js';
+import {persist,restore,validateGarden} from '../src/persistence.js';
+import {exportGarden,parseGarden,mergeGarden} from '../src/portability.js';
+const input={title:'Pip',type:'character',creator:'Fictional gardener',description:'Lantern keeper',notes:''};
+const base=()=>plant(plant(newGarden(),input,{id:'pip'}),{...input,title:'Valley',type:'world'},{id:'world'});
+const profile=()=>updateCharacter(base(),'pip',{role:'Keeper',appearance:'Blue wings',personality:'Curious',backstory:'An original moth'},['world']);
+test('character profile preserves seed identity, attributes and parent',()=>{const old=base();const g=updateCharacter(old,'pip',{role:'Keeper'},['world']);assert.equal(profileOf(old.seeds[0]),null);assert.equal(profileOf(g.seeds[0]).role,'Keeper');assert.equal(g.seeds[0].id,'pip');assert.equal(g.seeds[0].creator,input.creator);assert.equal(g.seeds[0].parentId,null);});
+test('profile persists, exports and survives ordinary edit',()=>{const map=new Map();const s={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};const g=edit(profile(),'pip',{...input,title:'Pip the keeper'});persist(s,g);assert.deepEqual(restore(s),g);assert.deepEqual(parseGarden(exportGarden(g)),g);});
+test('invalid link, self connection, duplicate links and overlong fields rejected',()=>{for(const links of [['pip'],['missing'],['world','world']])assert.throws(()=>updateCharacter(base(),'pip',{},links));assert.throws(()=>updateCharacter(base(),'pip',{role:'x'.repeat(121)},[]));assert.throws(()=>updateCharacter(base(),'world',{},[]));});
+test('deleting a connected seed removes independent link without deleting character',()=>{const g=removeSeed(profile(),'world');assert.equal(g.seeds.length,1);assert.deepEqual(profileOf(g.seeds[0]).links,[]);assert.equal(validateGarden(g),g);});
+test('import copies remap independent character connections',()=>{let n=0;const g=mergeGarden(base(),profile(),{copies:true,makeId:()=> 'copy-'+(++n)});assert.deepEqual(profileOf(g.seeds[2]).links,['copy-2']);assert.equal(g.seeds[2].creator,input.creator);assert.equal(profileOf(g.seeds[0]),null);});
+test('existing non-Grove extensions survive profile update',()=>{const g=base();g.seeds[0].extensions={theme:'moon'};assert.equal(updateCharacter(g,'pip',{},[]).seeds[0].extensions.theme,'moon');});
