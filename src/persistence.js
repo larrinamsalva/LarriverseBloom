@@ -1,5 +1,6 @@
 import {VERSION, newGarden, validateFields} from './domain.js';
 import {validateRelationships} from './relationships.js';
+import {validateAvatars} from './avatar.js';
 import {validateCharacterLinks} from './character-grove.js';
 export const STORAGE_KEY = 'larriverse-bloom:garden:v1';
 export function validateGarden(garden) {
@@ -12,6 +13,7 @@ export function validateGarden(garden) {
   }
   validateRelationships(garden.seeds);
   validateCharacterLinks(garden.seeds);
+  validateAvatars(garden.seeds);
   return garden;
 }
 export function restore(storage) {
