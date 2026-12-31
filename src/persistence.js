@@ -16,8 +16,9 @@ export function restore(storage) {
   const raw = storage.getItem(STORAGE_KEY);
   return raw === null ? newGarden() : validateGarden(JSON.parse(raw));
 }
-export function persist(storage, garden) {
+export function persist(storage, garden, expectedRaw = undefined) {
   validateGarden(garden);
+  if (expectedRaw !== undefined && storage.getItem(STORAGE_KEY) !== expectedRaw) throw Error("Garden changed in another tab. Reload before saving.");
   storage.setItem(STORAGE_KEY, JSON.stringify(garden));
   return garden;
 }

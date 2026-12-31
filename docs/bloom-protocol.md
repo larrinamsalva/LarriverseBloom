@@ -1,0 +1,29 @@
+# Bloom Protocol — version 1
+A project-specific JSON interchange format, not an industry standard. The executable validation contract is [src/portability.js](../src/portability.js) together with the relationship checks in [src/relationships.js](../src/relationships.js). Run npm test for reproducible validation. [examples/first-bloom.json](../examples/first-bloom.json) is fictional original content.
+
+## Garden
+Object with exactly schemaVersion (integer 1) and seeds (array, up to 10,000 records). UTF-8 JSON files are limited to 10 MiB. No executable content is evaluated.
+
+## Seed record
+| Field | Meaning |
+|---|---|
+| id | Stable nonblank string, max 128 characters; unique within garden |
+| schemaVersion | 1 |
+| type | idea, character, story, world, experiment |
+| title | Nonblank string, max 120 characters |
+| description | String up to 2,000 characters |
+| notes | String up to 20,000 characters |
+| creator | Nonblank creator/pen name, max 120 characters |
+| parentId | null for roots or identifier of another seed in the same file; no cycles |
+| tags | Array of up to 100 strings, each up to 120 characters |
+| createdAt, updatedAt | Canonical UTC ISO timestamps with milliseconds |
+| rights | Creator's explicit rights statement, max 2,000 characters |
+| copyOf | Optional source identifier (provenance only, not a live parent reference) |
+| contributors | Optional array up to 100 contributor names, max 120 characters each |
+| assetRefs | Optional array up to 100 text references, max 2,048 characters each; never fetched |
+| extensions | Optional bounded plain JSON object (maximum depth 12 within it; up to 1,000 keys/items per object/array; unsafe prototype keys rejected) |
+
+Unknown fields outside this contract are rejected, not silently discarded. Existing seed creation and editing use the base fields; optional metadata is preserved during supported import/export and edits, not yet editable in the interface. Independent references and revision/remix graphs are future features—not represented by parentId. Import-as-copy remaps all incoming identifiers and internal parents, and records original copy provenance. It is a copy, not a transfer of ownership or a license grant.
+
+## Backup and migration
+Export includes saved garden data, not editor drafts, binary assets or external files. Copy the downloaded JSON somewhere safe; browser storage is neither encrypted nor synchronized. A backup contains readable private text, so share it only deliberately. Import validates first and requires review. Conflicts never overwrite; cancel or import all incoming records as newly identified copies. Unsupported schema versions are rejected with no mutation; future migration must be explicit, tested and preserve content. Raw recovery downloads are the original stored text, which may not validate as a backup. Do not clear the original browser storage while attempting recovery.
