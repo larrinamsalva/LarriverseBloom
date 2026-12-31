@@ -1,4 +1,10 @@
 # Changelog
+## Unreleased — Living Characters v0.2
+- Add Character Grove profile editor for existing and new character seeds.
+- Store independent connections and preserve profiles in portable backups.
+- Remap connections on import-as-copies and remove links to deleted seeds.
+- Add domain and Chrome browser verification.
+
 ## v0.1.0 — First Bloom (release preparation)
 - Add real Chrome browser smoke checks to required verification workflow.
 - Add guarded manual GitHub Pages publishing workflow from main.
