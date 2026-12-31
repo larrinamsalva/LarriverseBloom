@@ -33,3 +33,6 @@ The optional extensions.characterGrove namespace contains version: 1, role, spec
 
 ## Character avatar extension
 Optional extensions.characterAvatar contains version: 1 and eleven enumerated string choices (face, skin, hair, hairColor, eyes, eyeColor, mouth, outfit, outfitColor, shoes, accessory), defined in src/avatar.js. It is independent of the character profile and retained in backups and copies. Older records need no migration. Images are rendered locally from the choices; PNG downloads are not embedded in backups. Changing a seed type retains the saved avatar until it is a character again.
+
+## Story Weaver extension
+Optional extensions.storyWeaver contains version: 1, cast (up to 100 distinct seed IDs) and scenes (1–24 ordered records with title, setting and body strings bounded at 120, 240 and 4000 characters). The cast is independent of ancestry; new cast members must be character seeds, while later type edits retain existing references. Deleting a cast member removes only its reference, and import-as-copies remaps cast IDs. Earlier versions may preserve the extension but cannot maintain cast references when deleting or copying; use the current version for stories. Scene data contains text only, never executable markup. The preview uses the unsaved draft; only saved scenes are backed up.
