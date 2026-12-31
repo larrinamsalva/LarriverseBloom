@@ -1,5 +1,5 @@
 # Changelog
-## Unreleased — First Bloom G4 release candidate
+## v0.1.0 — First Bloom (release preparation)
 - Add real Chrome browser smoke checks to required verification workflow.
 - Add guarded manual GitHub Pages publishing workflow from main.
 - Document launch checklist, verification evidence and remaining limitations.
@@ -20,4 +20,4 @@
 - Archive the original founding directive.
 - Add the local creative garden with creation, editing, validation and browser storage.
 - Add unit tests and a dependency-free static build.
-- Portability, browser QA and release remain later gates.
+- Portability and browser QA were completed in later gates.
