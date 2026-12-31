@@ -15,3 +15,6 @@ After G4 verification is green and the founder merges the pull request:
 
 ## First Bloom boundaries
 Backup includes saved seed data and metadata, not binary assets or unsaved drafts. Keep exports outside the browser. No synchronization, encryption, remote AI, payments, analytics, or public sharing service. Future integrations are optional; other creative realms are roadmap items. No existing project or collaborator repository is changed.
+
+## Result
+G4 CI, main CI, and deployment completed successfully; the live site was opened and a fictional seed was created, restored after reload, then removed. Larrina reported the app works. Physical Android/Windows details were not specified; the verification record distinguishes these from the simulated viewport tests. Founder must still publish the v0.1.0 tag after this version preparation merges.
