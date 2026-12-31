@@ -1,3 +1,4 @@
+import {removeStoryCast} from './story-weaver.js';
 import {plant} from './domain.js';
 import {removeCharacterConnection} from './character-grove.js';
 export function validateRelationships(seeds) {
@@ -22,7 +23,7 @@ export function branch(garden, parentId, input, options = {}) {
 export function childrenOf(garden, id) { return garden.seeds.filter(s => s.parentId === id); }
 export function removeSeed(garden, id, now = new Date().toISOString()) {
   if (!garden.seeds.some(s => s.id === id)) throw Error('Seed not found.');
-  return {...garden, seeds: garden.seeds.filter(s => s.id !== id).map(s => s.parentId === id ? {...s, parentId: null, updatedAt: now} : s).map(s=>removeCharacterConnection(s,id,now))};
+  return {...garden, seeds: garden.seeds.filter(s => s.id !== id).map(s => s.parentId === id ? {...s, parentId: null, updatedAt: now} : s).map(s=>removeStoryCast(removeCharacterConnection(s,id,now),id,now))};
 }
 export function filterSeeds(garden, query = '', type = 'all') {
   const needle = query.trim().toLocaleLowerCase();
