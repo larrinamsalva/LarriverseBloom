@@ -1,3 +1,4 @@
+import {remapStoryCast} from './story-weaver.js';
 import {VERSION, validateFields} from './domain.js';
 import {validateGarden} from './persistence.js';
 import {remapCharacterConnections} from './character-grove.js';
@@ -58,7 +59,7 @@ export function mergeGarden(garden,incoming,{copies=false, makeId=()=>crypto.ran
       if(!id(fresh)||occupied.has(fresh))throw Error('Could not allocate a unique copy identifier.');
       occupied.add(fresh);mapping.set(seed.id,fresh);
     }
-    additions=incoming.seeds.map(s=>remapCharacterConnections({...s,id:mapping.get(s.id),parentId:s.parentId===null?null:mapping.get(s.parentId),copyOf:s.copyOf??s.id},mapping));
+    additions=incoming.seeds.map(s=>remapStoryCast(remapCharacterConnections({...s,id:mapping.get(s.id),parentId:s.parentId===null?null:mapping.get(s.parentId),copyOf:s.copyOf??s.id},mapping),mapping));
   }
   return validatePortable({...garden,seeds:[...garden.seeds,...additions]});
 }
