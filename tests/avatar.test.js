@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGarden,plant,edit} from '../src/domain.js';
+import {AVATAR_OPTIONS,defaultAvatar,avatarOf,validateAvatar,updateAvatar,randomAvatar} from '../src/avatar.js';
+import {updateCharacter,profileOf} from '../src/character-grove.js';
+import {persist,restore,validateGarden} from '../src/persistence.js';
+import {exportGarden,parseGarden,mergeGarden} from '../src/portability.js';
+const fields={title:'Fern',creator:'Original creator',type:'character',description:'',notes:''};
+const base=()=>plant(newGarden(),fields,{id:'fern'});
+test('every choice validates; old characters have no avatar',()=>{assert.equal(avatarOf(base().seeds[0]),null);for(const [key,choices] of Object.entries(AVATAR_OPTIONS))for(const choice of choices)assert.doesNotThrow(()=>validateAvatar({...defaultAvatar(),[key]:choice}));});
+test('saving appearance preserves character profile, rights and unrelated extensions without mutating original',()=>{const g=updateCharacter(base(),'fern',{role:'Gardener'},[]);g.seeds[0].extensions.other='kept';const a={...defaultAvatar(),hair:'Braids',shoes:'Boots'};const saved=updateAvatar(g,'fern',a);assert.equal(avatarOf(g.seeds[0]),null);assert.deepEqual(avatarOf(saved.seeds[0]),a);assert.equal(profileOf(saved.seeds[0]).role,'Gardener');assert.equal(saved.seeds[0].rights,g.seeds[0].rights);assert.equal(saved.seeds[0].extensions.other,'kept');a.hair='Bald';assert.equal(avatarOf(saved.seeds[0]).hair,'Braids');});
+test('avatars persist, export, import as copies, and survive ordinary edits',()=>{const a={...defaultAvatar(),outfit:'Dress'};const g=edit(updateAvatar(base(),'fern',a),'fern',{...fields,title:'Fern II'});const map=new Map();const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};persist(storage,g);assert.deepEqual(restore(storage),g);assert.deepEqual(parseGarden(exportGarden(g)),g);const copied=mergeGarden(g,g,{copies:true,makeId:()=> 'copy'});assert.deepEqual(avatarOf(copied.seeds[1]),a);assert.equal(copied.seeds[1].creator,fields.creator);});
+test('invalid avatar records and non-character edits are rejected',()=>{for(const a of [null,{}, {...defaultAvatar(),skin:'unknown'},{...defaultAvatar(),version:2},{...defaultAvatar(),foo:1}]){assert.throws(()=>updateAvatar(base(),'fern',a));const g=base();g.seeds[0].extensions={characterAvatar:a};assert.throws(()=>validateGarden(g));}assert.throws(()=>updateAvatar(base(),'missing',defaultAvatar()));assert.throws(()=>updateAvatar(edit(base(),'fern',{...fields,type:'world'}),'fern',defaultAvatar()));});
+test('randomized choices are valid and return fresh records',()=>{assert.deepEqual(randomAvatar(()=>0),defaultAvatar());assert.doesNotThrow(()=>validateAvatar(randomAvatar(()=>0.999)));assert.notEqual(randomAvatar(()=>0),randomAvatar(()=>0));});

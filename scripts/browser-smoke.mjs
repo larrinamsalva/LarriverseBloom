@@ -111,6 +111,22 @@ try{
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
   await click('#cancel-character');
   console.log('PASS: character creation, profile fields, independent connection, reload, mobile profile layout');
+  await click('[aria-label="Design avatar for QA character"]');
+  const before=await js('document.querySelector("#avatar-preview").toDataURL()');
+  await set('#avatar-form [name=hair]','Braids');await set('#avatar-form [name=outfit]','Dress');await set('#avatar-form [name=shoes]','Boots');
+  const after=await js('document.querySelector("#avatar-preview").toDataURL()');assert.notEqual(after,before);
+  assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);
+  await click('#download-avatar');
+  await until(async()=> (await readdir(dir)).includes('bloom-avatar.png'),'avatar PNG download');
+  await click('#avatar-form button[type=submit]');
+  await navigate();await click('[aria-label="Design avatar for QA character"]');
+  assert.equal(await js('document.querySelector("#avatar-form [name=hair]").value'),'Braids');
+  assert.equal(await js('document.querySelector("#avatar-preview").toDataURL()'),after);
+  await click('#reset-avatar');await click('#cancel-avatar');
+  await click('[aria-label="Design avatar for QA character"]');assert.equal(await js('document.querySelector("#avatar-form [name=outfit]").value'),'Dress');
+  await click('#cancel-avatar');
+  assert.equal(await js('document.querySelectorAll(".avatar-thumb").length'),1);
+  console.log('PASS: avatar customization, rendered preview, PNG download, save, reload, cancel draft and mobile layout');
   assert.deepEqual(errors,[]);
   console.log('PASS: real download, conflicting copies, malformed rejection, deletion preserves child, restore into clean garden, reload, example garden, desktop layout, no JS exceptions');
 }finally{

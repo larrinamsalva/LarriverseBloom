@@ -3,6 +3,8 @@ import {restore, persist, STORAGE_KEY} from './persistence.js';
 import {parseGarden, exportGarden, conflicts, mergeGarden, MAX_BYTES} from './portability.js';
 import {branch, childrenOf, removeSeed, filterSeeds, lineage, addExampleGarden} from './relationships.js';
 import {PROFILE_FIELDS,profileOf,updateCharacter} from './character-grove.js';
+import {AVATAR_OPTIONS,avatarOf,defaultAvatar,updateAvatar,randomAvatar,drawAvatar} from './avatar.js';
+let avatarId=null,avatarDraft=null,avatarDirty=false;
 const $ = id => document.getElementById(id);
 const form = $('seed-form');
 const profileForm=$('character-form');
@@ -86,8 +88,9 @@ function deleteSeed(seed){
   const kids=childrenOf(garden,seed.id);
   if(!window.confirm('Delete "'+seed.title+'"? '+(kids.length?kids.length+' direct child seed(s) will become root seeds. Their own branches remain intact. ':'')+'This cannot be undone.'))return;
   if((editing===seed.id||parentId===seed.id)&&!canDiscard())return;
+  if(avatarId===seed.id&&avatarDirty&&!confirm('Discard unsaved avatar changes?'))return;
   if(profileId===seed.id&&profileDirty&&!window.confirm('Discard unsaved character profile changes?'))return;
-  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved; connections to deleted seed are removed.'); if(profileId===seed.id)closeProfile(); if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
+  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved; connections to deleted seed are removed.'); if(profileId===seed.id)closeProfile(); if(avatarId===seed.id)closeAvatar(); if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
 }
 $('plant').addEventListener('click',()=>open());
 $('cancel').addEventListener('click',()=>{if(canDiscard())close();});
@@ -115,11 +118,39 @@ function renderGrove(){
   for(const seed of characters){
     const p=profileOf(seed);const card=node('article',null,'seed character-card');
     card.append(node('span','✧  Character','type'),node('h3',seed.title),node('p',p?.role||seed.description||'No profile yet.'),node('small',p?(p.links.length+' connected seeds'):'Ready to develop'));
+    const a=avatarOf(seed);if(a){const canvas=node('canvas',null,'avatar-thumb');canvas.width=240;canvas.height=320;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',seed.title+' avatar');drawAvatar(canvas,a);card.append(canvas);}
+    card.append(button('Design avatar',()=>openAvatar(seed.id),'secondary','Design avatar for '+seed.title));
     card.append(button('Develop character',()=>openProfile(seed.id),'secondary','Develop '+seed.title));
     if(p)for(const id of p.links){const linked=garden.seeds.find(s=>s.id===id);if(linked)card.append(button('Explore '+linked.title,()=>showRelations(id),'secondary','Explore connected '+linked.title));}
     area.append(card);
   }
 }
+const avatarForm=$('avatar-form');
+const avatarLabels={face:'Face shape',skin:'Skin tone',hair:'Hair style',hairColor:'Hair color',eyes:'Eye shape',eyeColor:'Eye color',mouth:'Expression',outfit:'Outfit',outfitColor:'Outfit color',shoes:'Shoes',accessory:'Accessory'};
+for(const [key,values] of Object.entries(AVATAR_OPTIONS)){
+  const label=node('label',avatarLabels[key]);const select=node('select');select.name=key;
+  for(const value of values){const option=node('option',value);option.value=value;select.append(option);}
+  label.append(select);$('avatar-options').append(label);
+}
+function refreshAvatar(){
+  for(const key of Object.keys(AVATAR_OPTIONS))avatarForm.elements[key].value=avatarDraft[key];
+  drawAvatar($('avatar-preview'),avatarDraft);
+  const summary=Object.keys(AVATAR_OPTIONS).map(k=>avatarLabels[k]+': '+avatarDraft[k]).join(' · ');
+  $('avatar-description').textContent=summary;$('avatar-preview').setAttribute('aria-label',summary);
+}
+function openAvatar(id){
+  if(avatarDirty&&!confirm('Discard unsaved avatar changes?'))return;
+  const seed=garden.seeds.find(s=>s.id===id&&s.type==='character');if(!seed)return;
+  avatarId=id;avatarDraft={...(avatarOf(seed)??defaultAvatar())};avatarDirty=false;
+  $('avatar-heading').textContent='Design '+seed.title;$('avatar-error').textContent='';$('avatar-editor').hidden=false;refreshAvatar();$('avatar-heading').focus();
+}
+function closeAvatar(){const id=avatarId;avatarId=null;avatarDraft=null;avatarDirty=false;$('avatar-editor').hidden=true;const seed=garden.seeds.find(s=>s.id===id);const target=[...$('character-list').querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Design avatar for '+seed?.title);(target??$('new-character')).focus();}
+avatarForm.addEventListener('change',e=>{if(Object.hasOwn(AVATAR_OPTIONS,e.target.name)){avatarDraft={...avatarDraft,[e.target.name]:e.target.value};avatarDirty=true;refreshAvatar();}});
+$('random-avatar').addEventListener('click',()=>{avatarDraft=randomAvatar();avatarDirty=true;refreshAvatar();});
+$('reset-avatar').addEventListener('click',()=>{avatarDraft=defaultAvatar();avatarDirty=true;refreshAvatar();});
+$('cancel-avatar').addEventListener('click',()=>{if(!avatarDirty||confirm('Discard unsaved avatar changes?'))closeAvatar();});
+$('download-avatar').addEventListener('click',()=>{const a=node('a');a.href=$('avatar-preview').toDataURL('image/png');a.download='bloom-avatar.png';document.body.append(a);a.click();a.remove();});
+avatarForm.addEventListener('submit',e=>{e.preventDefault();try{save(updateAvatar(garden,avatarId,avatarDraft),'Avatar saved in this browser.');closeAvatar();}catch(error){$('avatar-error').textContent='Unable to save: '+error.message+'. Your saved avatar is unchanged.';}});
 function renderProfileLinks(){
   const list=$('character-links');list.replaceChildren();
   const select=$('character-link');select.replaceChildren();
