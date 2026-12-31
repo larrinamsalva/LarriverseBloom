@@ -68,8 +68,9 @@ try{
   assert.equal(await count(),0);
   for(let i=0;i<2;i++){await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});}
   assert.equal(await js('document.activeElement.id'),'plant');
-  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-  await wait('document.activeElement.name==="title"');await fill('QA root');assert.equal(await count(),1);
+  await cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});await cdp('Input.dispatchKeyEvent',{type:'char',key:' ',code:'Space',text:' ',unmodifiedText:' ',windowsVirtualKeyCode:32});await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+  console.log('Keyboard result:',await js('JSON.stringify({active:document.activeElement.outerHTML.slice(0,200),editorHidden:document.querySelector("#editor").hidden})'));
+  await wait('!document.querySelector("#editor").hidden && document.activeElement===document.querySelector("[name=title]")');await fill('QA root');assert.equal(await count(),1);
   await click('[aria-label="Grow branch from QA root"]');await fill('QA child','story');assert.equal(await count(),2);
   await navigate();assert.equal(await count(),2);
   await click('[aria-label="Explore QA root"]');assert.match(await js('document.querySelector("#relation-content").textContent'),/QA child/);await click('#close-relations');
