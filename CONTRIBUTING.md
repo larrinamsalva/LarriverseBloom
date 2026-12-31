@@ -1,0 +1,2 @@
+# Contributing
+Fork Larriverse Bloom, work on a feature branch, run npm ci, npm test and npm run build, and open a pull request with actual verification evidence. Keep new features within the relevant construction gate. Use fictional test data; never commit personal gardens or credentials. Original contributions should include attribution and compatible licensing. The founder retains final creative and merge authority.
