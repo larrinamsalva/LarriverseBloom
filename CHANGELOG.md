@@ -1,5 +1,10 @@
 # Changelog
-## Unreleased — First Bloom G3
+## Unreleased — First Bloom G4 release candidate
+- Add real Chrome browser smoke checks to required verification workflow.
+- Add guarded manual GitHub Pages publishing workflow from main.
+- Document launch checklist, verification evidence and remaining limitations.
+
+## First Bloom G3
 - Download versioned JSON backups and preview validated imports.
 - Reject invalid files and copy conflicting identifiers with preserved ancestry.
 - Preserve existing data on failed writes, warn about newer tab changes, and offer raw recovery download.
