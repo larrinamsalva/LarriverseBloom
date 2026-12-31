@@ -2,8 +2,11 @@ import {plant, edit} from './domain.js';
 import {restore, persist, STORAGE_KEY} from './persistence.js';
 import {parseGarden, exportGarden, conflicts, mergeGarden, MAX_BYTES} from './portability.js';
 import {branch, childrenOf, removeSeed, filterSeeds, lineage, addExampleGarden} from './relationships.js';
+import {PROFILE_FIELDS,profileOf,updateCharacter} from './character-grove.js';
 const $ = id => document.getElementById(id);
 const form = $('seed-form');
+const profileForm=$('character-form');
+let profileId=null,profileLinks=[],profileDirty=false;
 let snapshot, pendingImport = null, importSequence = 0;
 let garden, storage, editing = null, parentId = null, selected = null, dirty = false;
 const icons = {idea:'✦',character:'☘',story:'✎',world:'◉',experiment:'✧'};
@@ -64,11 +67,13 @@ function render() {
     controls.append(button('Edit',()=>open(seed),'secondary','Edit '+seed.title),button('Grow branch',()=>open(null,seed.id),'secondary','Grow branch from '+seed.title),button('Explore',()=>showRelations(seed.id),'secondary','Explore '+seed.title),button('Delete',()=>deleteSeed(seed),'danger','Delete '+seed.title));card.append(controls);area.append(card);
   }
   if(selected) showRelations(selected,false);
+  renderGrove();
 }
-function open(seed=null,parent=null){
+function open(seed=null,parent=null,preset=null){
   if(!canDiscard())return;
   editing=seed?.id??null;parentId=parent;dirty=false;
   form.reset();
+  if(preset)form.elements.type.value=preset;
   for(const k of ['title','type','creator','description','notes'])if(seed)form.elements[k].value=seed[k];
   const root=garden.seeds.find(s=>s.id===parent);
   if(root)form.elements.creator.value=root.creator;
@@ -81,7 +86,8 @@ function deleteSeed(seed){
   const kids=childrenOf(garden,seed.id);
   if(!window.confirm('Delete "'+seed.title+'"? '+(kids.length?kids.length+' direct child seed(s) will become root seeds. Their own branches remain intact. ':'')+'This cannot be undone.'))return;
   if((editing===seed.id||parentId===seed.id)&&!canDiscard())return;
-  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved.'); if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
+  if(profileId===seed.id&&profileDirty&&!window.confirm('Discard unsaved character profile changes?'))return;
+  try { save(removeSeed(garden,seed.id),'Seed deleted. Child seeds are preserved; connections to deleted seed are removed.'); if(profileId===seed.id)closeProfile(); if(editing===seed.id||parentId===seed.id)close(); $('plant').focus(); }catch(error){showError(error);}
 }
 $('plant').addEventListener('click',()=>open());
 $('cancel').addEventListener('click',()=>{if(canDiscard())close();});
@@ -101,6 +107,43 @@ form.addEventListener('submit',event=>{
     const next=editing?edit(garden,editing,fields):parentId?branch(garden,parentId,fields):plant(garden,fields);
     save(next,'Your seed is saved in this browser.');close();
   }catch(error){$('form-error').textContent='Unable to save: '+error.message+'. Your previously saved garden is unchanged; keep a separate copy of these notes.';}
+});
+function renderGrove(){
+  const area=$('character-list');area.replaceChildren();
+  const characters=garden.seeds.filter(s=>s.type==='character');
+  if(!characters.length)area.append(node('p','Create a character seed to begin your cast.','empty'));
+  for(const seed of characters){
+    const p=profileOf(seed);const card=node('article',null,'seed character-card');
+    card.append(node('span','✧  Character','type'),node('h3',seed.title),node('p',p?.role||seed.description||'No profile yet.'),node('small',p?(p.links.length+' connected seeds'):'Ready to develop'));
+    card.append(button('Develop character',()=>openProfile(seed.id),'secondary','Develop '+seed.title));
+    if(p)for(const id of p.links){const linked=garden.seeds.find(s=>s.id===id);if(linked)card.append(button('Explore '+linked.title,()=>showRelations(id),'secondary','Explore connected '+linked.title));}
+    area.append(card);
+  }
+}
+function renderProfileLinks(){
+  const list=$('character-links');list.replaceChildren();
+  const select=$('character-link');select.replaceChildren();
+  const choices=garden.seeds.filter(s=>s.id!==profileId&&!profileLinks.includes(s.id));
+  for(const s of choices){const opt=node('option',s.title);opt.value=s.id;select.append(opt);}
+  select.disabled=!choices.length;$('add-character-link').disabled=!choices.length||profileLinks.length>=100;
+  for(const id of profileLinks){const target=garden.seeds.find(s=>s.id===id);const line=node('div',null,'connected-row');line.append(node('span',target?.title||'Missing seed — remove before saving'),button('Remove',()=>{profileLinks=profileLinks.filter(x=>x!==id);profileDirty=true;renderProfileLinks();},'secondary','Remove connection to '+(target?.title||id)));list.append(line);}
+}
+function openProfile(id){
+  if(profileDirty&&!window.confirm('Discard unsaved character profile changes?'))return;
+  const seed=garden.seeds.find(s=>s.id===id&&s.type==='character');if(!seed)return;
+  profileId=id;profileDirty=false;profileForm.reset();const p=profileOf(seed);
+  for(const key of Object.keys(PROFILE_FIELDS))profileForm.elements[key].value=p?.[key]??'';
+  profileLinks=[...(p?.links??[])];$('profile-heading').textContent='Develop '+seed.title;$('character-error').textContent='';$('character-editor').hidden=false;renderProfileLinks();$('profile-heading').focus();
+}
+function closeProfile(){profileId=null;profileDirty=false;profileLinks=[];$('character-editor').hidden=true;$('new-character').focus();}
+$('new-character').addEventListener('click',()=>open(null,null,'character'));
+profileForm.addEventListener('input',()=>{profileDirty=true;});
+$('add-character-link').addEventListener('click',()=>{const id=$('character-link').value;if(id&&!profileLinks.includes(id)){profileLinks.push(id);profileDirty=true;renderProfileLinks();}});
+$('cancel-character').addEventListener('click',()=>{if(!profileDirty||window.confirm('Discard unsaved character profile changes?'))closeProfile();});
+profileForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  try{const fields=Object.fromEntries(new FormData(profileForm));save(updateCharacter(garden,profileId,fields,profileLinks),'Character profile saved in this browser.');closeProfile();}
+  catch(error){$('character-error').textContent='Unable to save: '+error.message+'. Your existing garden remains unchanged.';}
 });
 function status(message){$('backup-status').textContent=message;}
 function download(raw,name){
@@ -144,4 +187,4 @@ $('recover-raw').addEventListener('click',()=>{
 });
 window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key===null){$('notice').textContent='Your garden may have changed in another tab. Reload before saving; copy any unsaved notes first.';clearImport();}});
 try{storage=window.localStorage;snapshot=storage.getItem(STORAGE_KEY);garden=restore(storage);render();}
-catch{$('notice').textContent='Your saved garden could not be opened. Existing browser data has not been changed. Try reopening this site in the original browser; do not clear browser data if you need recovery.';for(const id of ['plant','example','search','filter','view','export','import'])$(id).disabled=true;$('recover-raw').hidden=false;}
+catch{$('notice').textContent='Your saved garden could not be opened. Existing browser data has not been changed. Try reopening this site in the original browser; do not clear browser data if you need recovery.';for(const id of ['plant','example','search','filter','view','export','import','new-character'])$(id).disabled=true;$('recover-raw').hidden=false;}
