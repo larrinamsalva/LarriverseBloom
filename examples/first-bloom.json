@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "seeds": [
+    {
+      "id": "example-pip",
+      "schemaVersion": 1,
+      "title": "Pip the Lantern Keeper",
+      "description": "A tiny moth who tends magical lanterns.",
+      "notes": "Original example",
+      "creator": "Bloom Garden — fictional example",
+      "type": "character",
+      "parentId": null,
+      "tags": [],
+      "createdAt": "2026-12-31T00:00:00.000Z",
+      "updatedAt": "2026-12-31T00:00:00.000Z",
+      "rights": "All rights retained by creator"
+    },
+    {
+      "id": "example-lantern",
+      "schemaVersion": 1,
+      "title": "The Lost Lantern",
+      "description": "A tiny moth who tends magical lanterns.",
+      "notes": "Original example",
+      "creator": "Bloom Garden — fictional example",
+      "type": "story",
+      "parentId": "example-pip",
+      "tags": [],
+      "createdAt": "2026-12-31T00:00:00.000Z",
+      "updatedAt": "2026-12-31T00:00:00.000Z",
+      "rights": "All rights retained by creator"
+    }
+  ]
+}
