@@ -1,5 +1,6 @@
 import {VERSION, newGarden, validateFields} from './domain.js';
 import {validateRelationships} from './relationships.js';
+import {validateCharacterLinks} from './character-grove.js';
 export const STORAGE_KEY = 'larriverse-bloom:garden:v1';
 export function validateGarden(garden) {
   if (!garden || garden.schemaVersion !== VERSION || !Array.isArray(garden.seeds)) throw Error('Unsupported or invalid garden data.');
@@ -10,6 +11,7 @@ export function validateGarden(garden) {
     ids.add(s.id);
   }
   validateRelationships(garden.seeds);
+  validateCharacterLinks(garden.seeds);
   return garden;
 }
 export function restore(storage) {
